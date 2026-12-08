@@ -17,6 +17,7 @@ let currentUnmount = null;
 async function renderTab(tabId) {
   if (!TAB_META[tabId]) tabId = 'today';
   activeTab = tabId;
+  localStorage.setItem('jonathan_active_tab_v4', tabId);
 
   // Clean up previous tab listeners/timers
   if (typeof currentUnmount === 'function') {
