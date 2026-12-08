@@ -57,7 +57,7 @@ const CHECKIN_COPY = {
 };
 
 // ================= MODULE SINGLETON STATE =================
-let activeSubTab = 'schedule'; // 'schedule' | 'tasks' | 'focus' | 'alarms'
+let activeSubTab = localStorage.getItem('jonathan_today_subtab_v4') || 'schedule';
 let backgroundStarted = false;
 let focusTickInterval = null;
 let alarmSirenTimer = null;
