@@ -739,6 +739,10 @@ async function openVoiceCompanionModal(brain, ctx) {
         chatHistory.push({ role: 'bot', text: cleanReply });
         renderChat();
 
+        if (res.refreshUI) {
+          ctx.navigate(localStorage.getItem('jonathan_active_tab_v4') || 'today');
+        }
+
         if (autoSpeak) {
           ctx.nativeBridge.speak(cleanReply.slice(0, 320), lang);
         }
