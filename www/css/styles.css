@@ -1167,3 +1167,162 @@ body.dock-visible .app-main {
   border-color: var(--royal-600);
   background: #EFF6FF;
 }
+
+/* ================= OPEN 2-PAGE 3D BOOK UPGRADE ================= */
+
+.book-cover {
+  background: linear-gradient(135deg, #0F1F3D 0%, #1E3A5F 50%, #0F1F3D 100%);
+  padding: 10px;
+  border-radius: 16px;
+  box-shadow: 0 14px 32px rgba(15, 31, 61, 0.22);
+  margin-bottom: 14px;
+}
+
+.open-book {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 390px;
+  perspective: 2200px;
+  transform-style: preserve-3d;
+  border-radius: 8px;
+  background: #FFFDF8;
+}
+
+.book-page {
+  position: relative;
+  background: #FFFDF8;
+  padding: 16px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 390px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.book-page--left {
+  border-radius: 8px 0 0 8px;
+  border-right: 1px solid rgba(15, 31, 61, 0.12);
+  background: linear-gradient(to left, #ECE6D8 0%, #FBF9F2 8%, #FFFDF8 24%);
+}
+
+.book-page--right {
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(to right, #E6DFCE 0%, #FBF9F2 8%, #FFFDF8 24%);
+}
+
+/* Realistic center crease shadow */
+.book-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 24px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to right,
+    rgba(15, 31, 61, 0) 0%,
+    rgba(15, 31, 61, 0.16) 48%,
+    rgba(15, 31, 61, 0.26) 50%,
+    rgba(15, 31, 61, 0.14) 54%,
+    rgba(15, 31, 61, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Double-sided 180-degree turning leaf */
+.book-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transform-style: preserve-3d;
+  transition: transform 0.68s cubic-bezier(0.45, 0.05, 0.25, 1);
+  z-index: 25;
+  pointer-events: none;
+}
+
+.book-leaf--next {
+  left: 50%;
+  transform-origin: left center;
+  transform: rotateY(0deg);
+}
+
+.book-leaf--next.is-turning {
+  transform: rotateY(-180deg);
+}
+
+.book-leaf--prev {
+  left: 0;
+  transform-origin: right center;
+  transform: rotateY(0deg);
+}
+
+.book-leaf--prev.is-turning {
+  transform: rotateY(180deg);
+}
+
+.leaf-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 6px 20px rgba(15, 31, 61, 0.16);
+}
+
+.leaf-face--back {
+  transform: rotateY(180deg);
+}
+
+.book-page .diary-page-head {
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.book-page .diary-title {
+  font-size: 0.98rem;
+  word-break: break-word;
+}
+
+.book-page .diary-lines {
+  font-size: 0.86rem;
+  line-height: 1.75;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 23px,
+    rgba(148, 163, 184, 0.22) 24px
+  );
+}
+
+.book-page .diary-page-foot {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.book-blank-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text-muted);
+  gap: 10px;
+  padding: 16px 8px;
+}
+
+@media (max-width: 480px) {
+  .book-cover {
+    padding: 6px;
+  }
+  .book-page {
+    padding: 12px 10px 10px;
+    min-height: 340px;
+  }
+  .open-book {
+    min-height: 340px;
+  }
+}
