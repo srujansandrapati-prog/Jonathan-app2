@@ -2,9 +2,7 @@ import { db, STORES } from './core/db.js';
 import { nativeBridge } from './core/native-bridge.js';
 import { audioDock } from './core/audio-dock.js';
 import { formatReadableDate, escapeHtml } from './core/ui.js';
-import { initCompanion } from './ai/companion.js?v=4.5';
-
-const APP_CACHE_VER = '4.3';
+import { initCompanion } from './ai/companion.js';
 
 const TAB_META = {
   today: { title: 'Today', subtitle: () => formatReadableDate() },
@@ -20,7 +18,9 @@ let currentUnmount = null;
 async function renderTab(tabId) {
   if (!TAB_META[tabId]) tabId = 'today';
   activeTab = tabId;
-  localStorage.setItem('jonathan_active_tab_v4', tabId);
+  try {
+    localStorage.setItem('jonathan_active_tab_v4', tabId);
+  } catch (_) { /* ignore */ }
 
   if (typeof currentUnmount === 'function') {
     currentUnmount();
@@ -38,7 +38,7 @@ async function renderTab(tabId) {
   main.scrollTop = 0;
 
   try {
-    const mod = await import(`./tabs/${tabId}.js?v=${APP_CACHE_VER}`);
+    const mod = await import(`./tabs/${tabId}.js`);
     if (typeof mod.mount === 'function') {
       currentUnmount = await mod.mount(main, { db, STORES, nativeBridge, audioDock, navigate: renderTab });
       return;
@@ -48,19 +48,16 @@ async function renderTab(tabId) {
     main.innerHTML = `
       <div class="card">
         <h2 class="card-title">Could not load ${escapeHtml(TAB_META[tabId].title)}</h2>
-        <p style="color:var(--text-secondary); font-size:0.88rem;">${escapeHtml(err.message || String(err))}</p>
+        <p style="color:var(--text-secondary); font-size:0.88rem; word-break:break-word;">${escapeHtml(err?.message || String(err))}</p>
       </div>
     `;
   }
 }
 
 async function bootstrap() {
-  await db.seedDefaults();
+  window.__jonathanBooted = true;
 
-  // Initialize Phase 5 Semantic Brain & Bilingual Voice Companion
-  initCompanion({ db, STORES, nativeBridge, audioDock, navigate: renderTab });
-
-  // Bottom Navigation
+  // Bind navigation and header buttons first so UI is always responsive
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       nativeBridge.haptic('LIGHT');
@@ -68,7 +65,6 @@ async function bootstrap() {
     });
   });
 
-  // Global Header Buttons
   document.getElementById('btn-global-search').addEventListener('click', () => {
     nativeBridge.haptic('LIGHT');
     window.dispatchEvent(new CustomEvent('jonathan:open-search'));
@@ -79,13 +75,33 @@ async function bootstrap() {
     window.dispatchEvent(new CustomEvent('jonathan:open-voice'));
   });
 
-  // Listen for native Android lock-screen alarm / slot intents (Phase 6)
+  try {
+    await db.seedDefaults();
+  } catch (err) {
+    console.error('DB seed error:', err);
+  }
+
+  try {
+    initCompanion({ db, STORES, nativeBridge, audioDock, navigate: renderTab });
+  } catch (err) {
+    console.error('Companion init error:', err);
+  }
+
   nativeBridge.onNativeAlarmTrigger((payload) => {
     window.dispatchEvent(new CustomEvent('jonathan:alarm-triggered', { detail: payload }));
   });
 
-  const savedTab = localStorage.getItem('jonathan_active_tab_v4') || 'today';
+  let savedTab = 'today';
+  try {
+    savedTab = localStorage.getItem('jonathan_active_tab_v4') || 'today';
+  } catch (_) { /* ignore */ }
+
   await renderTab(savedTab);
 }
 
-bootstrap();
+bootstrap().catch((err) => {
+  const main = document.getElementById('app-main');
+  if (main) {
+    main.innerHTML = `<div class="card"><h2 class="card-title">Startup Error</h2><pre style="white-space:pre-wrap;font-size:0.8rem;">${escapeHtml(err?.stack || err?.message || String(err))}</pre></div>`;
+  }
+});
