@@ -322,7 +322,7 @@ class SemanticBrain {
       return { ...doc, score, mode };
     });
 
-    const threshold = queryVec ? 0.22 : 0.12;
+    const threshold = queryVec ? 0.34 : 0.14;
     return scored
       .filter((r) => r.score >= threshold)
       .sort((a, b) => b.score - a.score)
