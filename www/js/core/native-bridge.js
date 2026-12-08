@@ -1,5 +1,25 @@
+import { toast } from './ui.js';
+
 const getCap = () => window.Capacitor || null;
 const getPlugin = (name) => getCap()?.Plugins?.[name] || null;
+
+function getWebVoicesAsync() {
+  return new Promise((resolve) => {
+    const synth = window.speechSynthesis;
+    if (!synth) return resolve([]);
+    const existing = synth.getVoices();
+    if (existing.length > 0) return resolve(existing);
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve(synth.getVoices());
+    };
+    synth.onvoiceschanged = finish;
+    setTimeout(finish, 450);
+  });
+}
 
 export const nativeBridge = {
   isNative() {
@@ -37,16 +57,33 @@ export const nativeBridge = {
       });
     }
 
-    // Browser fallback
+    // Web / Chrome Android fallback with explicit voice binding
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      const voices = await getWebVoicesAsync();
+      const shortLang = lang.split('-')[0].toLowerCase();
+      const matchedVoice =
+        voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(`${shortLang}-`)) ||
+        voices.find((v) => v.lang.toLowerCase() === shortLang);
+
+      if (shortLang === 'te' && !matchedVoice) {
+        toast('Telugu voice not installed on device — enable Google TTS Telugu in Android Settings.', 4200);
+      }
+
+      // Small delay prevents Chrome Android from silently dropping speak() right after cancel()
       return new Promise((resolve) => {
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = lang;
-        utter.rate = rate;
-        utter.onend = resolve;
-        utter.onerror = resolve;
-        window.speechSynthesis.speak(utter);
+        setTimeout(() => {
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = matchedVoice ? matchedVoice.lang : lang;
+          if (matchedVoice) utter.voice = matchedVoice;
+          utter.rate = rate;
+          utter.onend = resolve;
+          utter.onerror = resolve;
+          synth.speak(utter);
+        }, 60);
       });
     }
   },
@@ -78,7 +115,6 @@ export const nativeBridge = {
       return result?.matches?.[0] || '';
     }
 
-    // Browser fallback
     const WebSR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!WebSR) {
       throw new Error('Speech recognition is unavailable in this browser.');
@@ -95,10 +131,6 @@ export const nativeBridge = {
     });
   },
 
-  /**
-   * Connects to our Phase 6 custom Android Java plugin (`JonathanAlarm`).
-   * Safely no-ops with metadata in browser testing.
-   */
   async scheduleNativeAlarm(alarmPayload) {
     const JonathanAlarm = getPlugin('JonathanAlarm');
     if (JonathanAlarm?.schedule) {
@@ -115,15 +147,11 @@ export const nativeBridge = {
     return { simulated: true, id };
   },
 
-  /**
-   * Listens for Android lock-screen alarm / slot reminder intents on app resume.
-   */
   onNativeAlarmTrigger(callback) {
     const JonathanAlarm = getPlugin('JonathanAlarm');
     if (JonathanAlarm?.addListener) {
       JonathanAlarm.addListener('alarmTriggered', callback);
     }
-    // Also check URL hash/query for deep-link launch
     const params = new URLSearchParams(window.location.search);
     if (params.get('alarmId') || params.get('slotId')) {
       callback({
