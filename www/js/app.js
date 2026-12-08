@@ -2,7 +2,7 @@ import { db, STORES } from './core/db.js';
 import { nativeBridge } from './core/native-bridge.js';
 import { audioDock } from './core/audio-dock.js';
 import { formatReadableDate, escapeHtml } from './core/ui.js';
-import { initCompanion } from './ai/companion.js';
+import { initCompanion } from './ai/companion.js?v=4.4';
 
 const APP_CACHE_VER = '4.3';
 
