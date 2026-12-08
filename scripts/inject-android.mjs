@@ -6,9 +6,17 @@ const javaSrcDir = path.join(root, 'native-android');
 const javaDestDir = path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'srujan', 'jonathan');
 const manifestPath = path.join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 
-// 1. Copy custom native Java classes
+// 1. Copy all 5 native Java classes
 fs.mkdirSync(javaDestDir, { recursive: true });
-for (const file of ['MainActivity.java', 'JonathanAlarmPlugin.java', 'AlarmReceiver.java', 'BootReceiver.java']) {
+const javaFiles = [
+  'MainActivity.java',
+  'JonathanAlarmPlugin.java',
+  'JonathanAlarmService.java',
+  'AlarmReceiver.java',
+  'BootReceiver.java'
+];
+
+for (const file of javaFiles) {
   const from = path.join(javaSrcDir, file);
   const to = path.join(javaDestDir, file);
   fs.copyFileSync(from, to);
@@ -23,6 +31,8 @@ const permissions = [
   'android.permission.USE_EXACT_ALARM',
   'android.permission.WAKE_LOCK',
   'android.permission.USE_FULL_SCREEN_INTENT',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.VIBRATE',
@@ -47,9 +57,15 @@ if (!manifest.includes('android:showWhenLocked="true"')) {
   );
 }
 
-// Register AlarmReceiver and BootReceiver
-if (!manifest.includes('android:name=".AlarmReceiver"')) {
-  const receiversXml = `
+// Register Foreground Service + Receivers
+if (!manifest.includes('android:name=".JonathanAlarmService"')) {
+  const componentsXml = `
+        <service
+            android:name=".JonathanAlarmService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <receiver
             android:name=".AlarmReceiver"
             android:enabled="true"
@@ -67,8 +83,8 @@ if (!manifest.includes('android:name=".AlarmReceiver"')) {
         </receiver>
     </application>`;
 
-  manifest = manifest.replace('</application>', receiversXml);
+  manifest = manifest.replace('</application>', componentsXml);
 }
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('Patched AndroidManifest.xml successfully.');
+console.log('Patched AndroidManifest.xml with JonathanAlarmService and permissions.');
