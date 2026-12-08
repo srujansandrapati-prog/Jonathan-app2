@@ -73,6 +73,25 @@ public class JonathanAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startRinging(PluginCall call) {
+        String id = call.getString("id", "test_alarm");
+        String mode = call.getString("mode", "alarm");
+        String label = call.getString("label", "Wake-Up Alarm");
+        JonathanAlarmService.start(getContext(), id, mode, label);
+        JSObject ret = new JSObject();
+        ret.put("started", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopRinging(PluginCall call) {
+        JonathanAlarmService.stop(getContext());
+        JSObject ret = new JSObject();
+        ret.put("stopped", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void checkPendingTrigger(PluginCall call) {
         if (pendingTrigger != null) {
             JSObject out = pendingTrigger;
@@ -92,13 +111,13 @@ public class JonathanAlarmPlugin extends Plugin {
         String label = intent.getStringExtra(AlarmReceiver.EXTRA_ALARM_LABEL);
         if (mode == null) mode = "alarm";
 
-        // Prevent re-firing on configuration change
         intent.removeExtra(AlarmReceiver.EXTRA_ALARM_ID);
 
         JSObject payload = new JSObject();
         payload.put("id", id);
         payload.put("mode", mode);
         payload.put("label", label != null ? label : "Jonathan");
+        payload.put("fromNative", true);
         if ("slot".equals(mode)) {
             payload.put("slotId", id);
         } else {
