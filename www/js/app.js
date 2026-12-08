@@ -163,7 +163,9 @@ async function bootstrap() {
     window.dispatchEvent(new CustomEvent('jonathan:alarm-triggered', { detail: payload }));
   });
 
-  await renderTab('today');
+    const savedTab = localStorage.getItem('jonathan_active_tab_v4') || 'today';
+  await renderTab(savedTab);
+
 }
 
 bootstrap();
