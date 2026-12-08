@@ -803,9 +803,10 @@ export async function mount(container, ctx) {
 
     container.querySelector('#btn-open-live-focus')?.addEventListener('click', openFocusFullscreen);
 
-    container.querySelectorAll('.sub-tab').forEach((btn) => {
+        container.querySelectorAll('.sub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeSubTab = btn.dataset.sub;
+        localStorage.setItem('jonathan_today_subtab_v4', activeSubTab);
         render();
       });
     });
