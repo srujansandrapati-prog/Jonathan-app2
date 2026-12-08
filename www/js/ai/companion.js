@@ -495,13 +495,14 @@ function openSemanticSearchModal(brain, ctx) {
 const chatHistory = [];
 
 async function processCompanionQuery(rawText, lang, brain, ctx) {
-  const text = rawText.trim();
+  // Strip outer quotes so both `Add task ...` and `"Add task ..."` work
+  const text = rawText.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
   const lower = text.toLowerCase();
   const isTe = lang.startsWith('te');
   const today = todayISO();
 
-  // 1. Audio Dock Controls
-  if (/\b(play music|resume music|start music)\b|పాట ప్లే|సంగీతం/.test(lower)) {
+  // 1. Audio Dock & Speech Controls
+  if (/^(play|resume)\b|\b(play music|resume music|start music)\b|పాట ప్లే|సంగీతం/.test(lower)) {
     const audioTracks = (await ctx.db.getAll(ctx.STORES.MEDIA)).filter((m) => m.type === 'audio');
     if (ctx.audioDock.getState().track) {
       ctx.audioDock.play();
@@ -514,18 +515,19 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
     return { reply: isTe ? 'మీడియా ట్యాబ్‌లో ఇంకా పాటలు లేవు.' : 'No audio tracks saved yet. Import a track in the Media tab first.' };
   }
 
-  if (/\b(pause music|stop music)\b|పాట ఆపు/.test(lower)) {
+  if (/^(stop|pause|shut up|quiet|mute)\b|\b(pause music|stop music|stop playing|stop song)\b|పాట ఆపు|ఆపు/.test(lower)) {
     ctx.audioDock.pause();
-    return { reply: isTe ? 'సంగీతాన్ని ఆపాను.' : 'Paused the Audio Dock.' };
+    ctx.nativeBridge.stopSpeaking();
+    return { reply: isTe ? 'సంగీతాన్ని ఆపాను.' : 'Paused playback.' };
   }
 
-  if (/\b(next song|next track)\b|తరువాతి పాట/.test(lower)) {
+  if (/^(next|skip)\b|\b(next song|next track)\b|తరువాతి పాట/.test(lower)) {
     ctx.audioDock.next();
     return { reply: isTe ? 'తరువాతి పాటకు మార్చాను.' : 'Skipped to the next track.' };
   }
 
   // 2. Quick Add Task
-  const taskMatch = text.match(/^(?:add task|new task|remind me to|టాస్క్ యాడ్)\s+(.+)/i);
+  const taskMatch = text.match(/^(?:add a task|add task|new task|remind me to|టాస్క్ యాడ్)[:\s-]+(.+)/i);
   if (taskMatch && taskMatch[1]) {
     const taskText = taskMatch[1].trim();
     await ctx.db.put(ctx.STORES.TASKS, { text: taskText, date: today, completed: false });
@@ -538,7 +540,7 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
   }
 
   // 3. Quick Save Memory
-  const memMatch = text.match(/^(?:remember that|remember|save memory|గుర్తుపెట్టుకో)\s+(.+)/i);
+  const memMatch = text.match(/^(?:remember that|remember|save memory|గుర్తుపెట్టుకో)[:\s-]+(.+)/i);
   if (memMatch && memMatch[1]) {
     const fact = memMatch[1].trim();
     const key = fact.split(/\s+/).slice(0, 4).join(' ');
@@ -551,7 +553,7 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
   }
 
   // 4. Quick Add Prayer
-  const prayerMatch = text.match(/^(?:add prayer|pray for|ప్రార్థన చేర్చు)\s+(.+)/i);
+  const prayerMatch = text.match(/^(?:add a prayer|add prayer|pray for|ప్రార్థన చేర్చు)[:\s-]+(.+)/i);
   if (prayerMatch && prayerMatch[1]) {
     const title = prayerMatch[1].trim();
     await ctx.db.put(ctx.STORES.PRAYERS, { title, category: 'Personal', status: 'active', date: today, notes: '' });
