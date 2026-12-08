@@ -57,7 +57,6 @@ export const nativeBridge = {
       });
     }
 
-    // Web / Chrome Android fallback with explicit voice binding
     if ('speechSynthesis' in window) {
       const synth = window.speechSynthesis;
       synth.cancel();
@@ -70,10 +69,9 @@ export const nativeBridge = {
         voices.find((v) => v.lang.toLowerCase() === shortLang);
 
       if (shortLang === 'te' && !matchedVoice) {
-        toast('Telugu voice not installed on device — enable Google TTS Telugu in Android Settings.', 4200);
+        toast('Telugu voice not installed on device.', 3500);
       }
 
-      // Small delay prevents Chrome Android from silently dropping speak() right after cancel()
       return new Promise((resolve) => {
         setTimeout(() => {
           const utter = new SpeechSynthesisUtterance(text);
@@ -101,9 +99,11 @@ export const nativeBridge = {
     const SR = getPlugin('SpeechRecognition');
 
     if (SR?.start) {
-      const perm = await SR.requestPermissions();
-      if (perm.speechRecognition !== 'granted') {
-        throw new Error('Microphone permission denied');
+      if (SR.requestPermissions) {
+        const perm = await SR.requestPermissions();
+        if (perm?.speechRecognition && perm.speechRecognition !== 'granted') {
+          throw new Error('Microphone permission denied');
+        }
       }
       const result = await SR.start({
         language: lang,
@@ -147,26 +147,34 @@ export const nativeBridge = {
     return { simulated: true, id };
   },
 
-    onNativeAlarmTrigger(callback) {
-    const JonathanAlarm = getPlugin('JonathanAlarm');
-    if (JonathanAlarm?.addListener) {
-      JonathanAlarm.addListener('alarmTriggered', callback);
+  onNativeAlarmTrigger(callback) {
+    try {
+      const JonathanAlarm = getPlugin('JonathanAlarm');
+      if (JonathanAlarm?.addListener) {
+        JonathanAlarm.addListener('alarmTriggered', callback);
+      }
+      if (JonathanAlarm?.checkPendingTrigger) {
+        JonathanAlarm.checkPendingTrigger()
+          .then((res) => {
+            if (res && (res.alarmId || res.slotId)) {
+              callback(res);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (_) {
+      // Ignore native bridge startup errors on non-native environments
     }
-    if (JonathanAlarm?.checkPendingTrigger) {
-      JonathanAlarm.checkPendingTrigger()
-        .then((res) => {
-          if (res && (res.alarmId || res.slotId)) {
-            callback(res);
-          }
-        })
-        .catch(() => {});
-    }
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('alarmId') || params.get('slotId')) {
-      callback({
-        alarmId: params.get('alarmId'),
-        slotId: params.get('slotId'),
-        mode: params.get('mode') || 'alarm'
-      });
-    }
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('alarmId') || params.get('slotId')) {
+        callback({
+          alarmId: params.get('alarmId'),
+          slotId: params.get('slotId'),
+          mode: params.get('mode') || 'alarm'
+        });
+      }
+    } catch (_) { /* ignore */ }
   }
+};
