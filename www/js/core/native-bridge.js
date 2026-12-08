@@ -147,10 +147,19 @@ export const nativeBridge = {
     return { simulated: true, id };
   },
 
-  onNativeAlarmTrigger(callback) {
+    onNativeAlarmTrigger(callback) {
     const JonathanAlarm = getPlugin('JonathanAlarm');
     if (JonathanAlarm?.addListener) {
       JonathanAlarm.addListener('alarmTriggered', callback);
+    }
+    if (JonathanAlarm?.checkPendingTrigger) {
+      JonathanAlarm.checkPendingTrigger()
+        .then((res) => {
+          if (res && (res.alarmId || res.slotId)) {
+            callback(res);
+          }
+        })
+        .catch(() => {});
     }
     const params = new URLSearchParams(window.location.search);
     if (params.get('alarmId') || params.get('slotId')) {
@@ -161,4 +170,3 @@ export const nativeBridge = {
       });
     }
   }
-};
