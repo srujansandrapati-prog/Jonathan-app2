@@ -139,13 +139,30 @@ export const nativeBridge = {
     return { simulated: true, id: alarmPayload.id };
   },
 
-  async cancelNativeAlarm(id) {
+    async cancelNativeAlarm(id) {
     const JonathanAlarm = getPlugin('JonathanAlarm');
     if (JonathanAlarm?.cancel) {
       return JonathanAlarm.cancel({ id });
     }
     return { simulated: true, id };
   },
+
+  async startNativeAlarm(payload) {
+    const JonathanAlarm = getPlugin('JonathanAlarm');
+    if (JonathanAlarm?.startRinging) {
+      return JonathanAlarm.startRinging(payload);
+    }
+    return { simulated: true };
+  },
+
+  async stopNativeAlarm() {
+    const JonathanAlarm = getPlugin('JonathanAlarm');
+    if (JonathanAlarm?.stopRinging) {
+      return JonathanAlarm.stopRinging();
+    }
+    return { simulated: true };
+  },
+
 
   onNativeAlarmTrigger(callback) {
     try {
