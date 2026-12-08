@@ -1496,3 +1496,167 @@ body.dock-visible .app-main {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
+
+
+/* ================= PHASE 5: SEMANTIC BRAIN & VOICE COMPANION ================= */
+
+.ai-status-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.ai-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  overflow: hidden;
+}
+
+.ai-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--royal-600);
+  transition: width 0.2s ease;
+}
+
+.search-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.search-result-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--royal-600);
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.search-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.search-result-title {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--navy-900);
+}
+
+.search-result-snippet {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Voice Companion Chat */
+.voice-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 44dvh;
+  min-height: 220px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.chat-bubble {
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-bubble--bot {
+  align-self: flex-start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--navy-900);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-bubble--user {
+  align-self: flex-end;
+  background: var(--royal-600);
+  color: #FFFFFF;
+  border-bottom-right-radius: 4px;
+}
+
+.voice-mic-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mic-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: var(--navy-900);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.mic-btn.is-listening {
+  background: var(--danger);
+  animation: mic-pulse 1.1s infinite;
+}
+
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+}
+
+.quick-prompts {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.quick-prompts .chip {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
