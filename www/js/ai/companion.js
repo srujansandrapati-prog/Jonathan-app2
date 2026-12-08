@@ -527,7 +527,10 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
   }
 
   // 2. Quick Add Task
-  const taskMatch = text.match(/^(?:add a task|add task|new task|remind me to|టాస్క్ యాడ్)[:\s-]+(.+)/i);
+    // 2. Quick Add Task (natural phrasing)
+  const taskMatch =
+    text.match(/(?:^|\b)(?:please\s+|can you\s+)?(?:add|create|make|set|put)\s+(?:a\s+)?(?:new\s+)?(?:task|to-?do|reminder)\s*(?:to|for|:|-)?\s+(.+)/i) ||
+    text.match(/^(?:remind me to|new task|to-?do|టాస్క్ యాడ్)[:\s-]+(.+)/i);
   if (taskMatch && taskMatch[1]) {
     const taskText = taskMatch[1].trim();
     await ctx.db.put(ctx.STORES.TASKS, { text: taskText, date: today, completed: false });
@@ -535,12 +538,12 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
       reply: isTe
         ? `ఈ రోజు టాస్క్‌లలో "${taskText}" చేర్చాను.`
         : `Added "${taskText}" to your Today tasks.`,
-      navTab: 'today'
+      refreshUI: true
     };
   }
 
-  // 3. Quick Save Memory
-  const memMatch = text.match(/^(?:remember that|remember|save memory|గుర్తుపెట్టుకో)[:\s-]+(.+)/i);
+  // 3. Quick Save Memory (natural phrasing)
+  const memMatch = text.match(/(?:^|\b)(?:please\s+|can you\s+)?(?:remember(?:\s+that)?|(?:save|add|create)\s+(?:a\s+)?(?:new\s+)?memory(?:\s+that)?|note\s+down(?:\s+that)?|గుర్తుపెట్టుకో)[:\s-]+(.+)/i);
   if (memMatch && memMatch[1]) {
     const fact = memMatch[1].trim();
     const key = fact.split(/\s+/).slice(0, 4).join(' ');
@@ -548,19 +551,21 @@ async function processCompanionQuery(rawText, lang, brain, ctx) {
     return {
       reply: isTe
         ? `దీన్ని మీ లోకల్ మెమరీలో భద్రపరిచాను: "${fact}"`
-        : `Saved to your private Local Memory: "${fact}"`
+        : `Saved to your private Local Memory: "${fact}"`,
+      refreshUI: true
     };
   }
 
-  // 4. Quick Add Prayer
-  const prayerMatch = text.match(/^(?:add a prayer|add prayer|pray for|ప్రార్థన చేర్చు)[:\s-]+(.+)/i);
+  // 4. Quick Add Prayer (natural phrasing)
+  const prayerMatch = text.match(/(?:^|\b)(?:please\s+|can you\s+)?(?:(?:add|create|make)\s+(?:a\s+)?(?:new\s+)?prayer(?:\s+(?:for|to|about))?|pray\s+for|ప్రార్థన చేర్చు)[:\s-]+(.+)/i);
   if (prayerMatch && prayerMatch[1]) {
     const title = prayerMatch[1].trim();
     await ctx.db.put(ctx.STORES.PRAYERS, { title, category: 'Personal', status: 'active', date: today, notes: '' });
     return {
       reply: isTe
         ? `"${title}" ను మీ ప్రార్థన జాబితాలో చేర్చాను.`
-        : `Added "${title}" to your Prayer List.`
+        : `Added "${title}" to your Prayer List.`,
+      refreshUI: true
     };
   }
 
