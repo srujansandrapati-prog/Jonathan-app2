@@ -6,9 +6,47 @@ import {
 } from '../core/ui.js';
 
 let activeSubTab = localStorage.getItem('jonathan_diary_subtab_v4') || 'book';
-let prayerFilter = 'active'; // 'active' | 'answered' | 'all'
+let prayerFilter = 'active';
 let searchQuery = '';
-let currentPageIdx = null;
+let currentSpreadIdx = null;
+let isFlipping = false;
+
+function buildPageInnerHtml(entry, pageNum, totalPages, side) {
+  if (!entry) {
+    return `
+      <div class="book-blank-page">
+        <div style="font-size:1.5rem; opacity:0.6;">✍️</div>
+        <div style="font-size:0.82rem;">Blank ${side} page</div>
+        <button class="btn btn-secondary btn-sm" data-blank-write type="button">+ Write Page</button>
+      </div>
+      <div class="diary-page-foot">
+        <span>${pageNum ? `Page ${pageNum}` : ''}</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div style="flex:1; display:flex; flex-direction:column; min-height:0;">
+      <div class="diary-page-head">
+        <div style="min-width:0;">
+          <div class="diary-date">${escapeHtml(entry.date || todayISO())}</div>
+          <h2 class="diary-title">${escapeHtml(entry.title || 'Untitled Page')}</h2>
+        </div>
+        <span class="badge" style="flex-shrink:0;">${escapeHtml(entry.mood || 'Calm')}</span>
+      </div>
+      <div class="diary-lines">${escapeHtml(entry.content || '')}</div>
+    </div>
+
+    <div class="diary-page-foot">
+      <span>Page ${pageNum} of ${totalPages}</span>
+      <div style="display:flex; gap:4px;">
+        <button class="btn btn-secondary btn-sm" data-page-act="speak" data-entry-id="${escapeHtml(entry.id)}" type="button" style="padding:4px 8px;">🔊</button>
+        <button class="btn btn-secondary btn-sm" data-page-act="edit" data-entry-id="${escapeHtml(entry.id)}" type="button" style="padding:4px 8px;">Edit</button>
+        <button class="btn btn-danger btn-sm" data-page-act="del" data-entry-id="${escapeHtml(entry.id)}" type="button" style="padding:4px 8px;">✕</button>
+      </div>
+    </div>
+  `;
+}
 
 export async function mount(container, ctx) {
   const render = async () => {
@@ -17,7 +55,6 @@ export async function mount(container, ctx) {
       ctx.db.getAll(ctx.STORES.PRAYERS)
     ]);
 
-    // Chronological order (Page 1 = oldest, Last Page = newest)
     diaryEntries.sort((a, b) => {
       const cmp = (a.date || '').localeCompare(b.date || '');
       return cmp !== 0 ? cmp : (a.updatedAt || 0) - (b.updatedAt || 0);
@@ -49,7 +86,7 @@ export async function mount(container, ctx) {
     }
   };
 
-  // ---------- SUB-VIEW 1: 3D PAGE-TURNING DIARY ----------
+  // ---------- SUB-VIEW 1: OPEN 2-PAGE 3D BOOK ----------
   function renderDiaryBook(view, allEntries) {
     const q = searchQuery.trim().toLowerCase();
     const filtered = q
@@ -61,15 +98,17 @@ export async function mount(container, ctx) {
         )
       : allEntries;
 
-    if (filtered.length === 0) {
-      currentPageIdx = 0;
-    } else if (currentPageIdx === null || currentPageIdx >= filtered.length) {
-      currentPageIdx = filtered.length - 1; // Open to latest entry by default
-    } else if (currentPageIdx < 0) {
-      currentPageIdx = 0;
-    }
+    const totalSpreads = Math.max(1, Math.ceil(filtered.length / 2));
 
-    const entry = filtered[currentPageIdx] || null;
+    if (currentSpreadIdx === null || currentSpreadIdx >= totalSpreads) {
+      currentSpreadIdx = totalSpreads - 1;
+    }
+    if (currentSpreadIdx < 0) currentSpreadIdx = 0;
+
+    const leftIdx = currentSpreadIdx * 2;
+    const rightIdx = leftIdx + 1;
+    const leftEntry = filtered[leftIdx] || null;
+    const rightEntry = filtered[rightIdx] || null;
 
     view.innerHTML = `
       <div style="display:flex; gap:8px; margin-bottom:12px;">
@@ -77,41 +116,31 @@ export async function mount(container, ctx) {
         <button id="btn-new-page" class="btn btn-primary" type="button" style="white-space:nowrap;">+ Write</button>
       </div>
 
-      ${!entry ? `
+      ${filtered.length === 0 ? `
         <div class="card empty-state">
-          <div style="font-size:2rem; margin-bottom:8px;">📓</div>
-          <p style="margin:0 0 12px;">${q ? 'No pages match your search.' : 'Your 3D offline diary is blank. Write your first page today.'}</p>
+          <div style="font-size:2rem; margin-bottom:8px;">📖</div>
+          <p style="margin:0 0 12px;">${q ? 'No pages match your search.' : 'Your open-book diary is blank. Write your first page today.'}</p>
           <button id="btn-empty-write" class="btn btn-primary btn-sm" type="button">Write First Entry</button>
         </div>
       ` : `
-        <div class="diary-stage">
-          <article id="diary-book-page" class="diary-book">
-            <div>
-              <div class="diary-page-head">
-                <div>
-                  <div class="diary-date">${escapeHtml(entry.date || todayISO())}</div>
-                  <h2 class="diary-title">${escapeHtml(entry.title || 'Untitled Page')}</h2>
-                </div>
-                <span class="badge">${escapeHtml(entry.mood || 'Reflective')}</span>
-              </div>
-              <div class="diary-lines">${escapeHtml(entry.content || '')}</div>
-            </div>
-
-            <div class="diary-page-foot">
-              <span>Page ${currentPageIdx + 1} of ${filtered.length}</span>
-              <div style="display:flex; gap:6px;">
-                <button id="btn-diary-speak" class="btn btn-secondary btn-sm" type="button">🔊 Read</button>
-                <button id="btn-diary-edit" class="btn btn-secondary btn-sm" type="button">Edit</button>
-                <button id="btn-diary-del" class="btn btn-danger btn-sm" type="button">✕</button>
-              </div>
-            </div>
-          </article>
+        <div class="book-cover">
+          <div id="open-book" class="open-book">
+            <section id="book-left" class="book-page book-page--left">
+              ${buildPageInnerHtml(leftEntry, leftIdx + 1, filtered.length, 'left')}
+            </section>
+            <section id="book-right" class="book-page book-page--right">
+              ${buildPageInnerHtml(rightEntry, rightEntry ? rightIdx + 1 : '', filtered.length, 'right')}
+            </section>
+            <div class="book-spine" aria-hidden="true"></div>
+          </div>
         </div>
 
         <div class="diary-nav-bar">
-          <button id="btn-page-prev" class="btn btn-secondary" type="button" ${currentPageIdx <= 0 ? 'disabled style="opacity:0.45;"' : ''}>← Prev Page</button>
-          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Swipe or tap to flip</span>
-          <button id="btn-page-next" class="btn btn-secondary" type="button" ${currentPageIdx >= filtered.length - 1 ? 'disabled style="opacity:0.45;"' : ''}>Next Page →</button>
+          <button id="btn-page-prev" class="btn btn-secondary" type="button" ${currentSpreadIdx <= 0 ? 'disabled style="opacity:0.45;"' : ''}>← Prev Spread</button>
+          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">
+            Spread ${currentSpreadIdx + 1} / ${totalSpreads}
+          </span>
+          <button id="btn-page-next" class="btn btn-secondary" type="button" ${currentSpreadIdx >= totalSpreads - 1 ? 'disabled style="opacity:0.45;"' : ''}>Next Spread →</button>
         </div>
       `}
     `;
@@ -119,9 +148,8 @@ export async function mount(container, ctx) {
     const searchInput = view.querySelector('#diary-search');
     searchInput.addEventListener('input', (e) => {
       searchQuery = e.target.value;
-      currentPageIdx = null;
+      currentSpreadIdx = null;
       render();
-      // Keep focus on search input
       const nextInput = container.querySelector('#diary-search');
       if (nextInput) {
         nextInput.focus();
@@ -132,50 +160,110 @@ export async function mount(container, ctx) {
     view.querySelector('#btn-new-page').addEventListener('click', () => openDiaryModal());
     view.querySelector('#btn-empty-write')?.addEventListener('click', () => openDiaryModal());
 
-    if (!entry) return;
+    if (filtered.length === 0) return;
 
-    const bookEl = view.querySelector('#diary-book-page');
+    const bookEl = view.querySelector('#open-book');
+    const leftEl = view.querySelector('#book-left');
+    const rightEl = view.querySelector('#book-right');
 
-    const flipPage = (dir) => {
-      const target = currentPageIdx + dir;
-      if (target < 0 || target >= filtered.length) return;
-      ctx.nativeBridge.haptic('LIGHT');
-      bookEl.classList.add(dir > 0 ? 'flip-next' : 'flip-prev');
-      setTimeout(() => {
-        currentPageIdx = target;
+    // Bind page buttons (Speak / Edit / Delete / Write on blank page)
+    bookEl.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-blank-write]')) {
+        openDiaryModal();
+        return;
+      }
+      const btn = e.target.closest('[data-page-act]');
+      if (!btn) return;
+      const entry = filtered.find((x) => x.id === btn.dataset.entryId);
+      if (!entry) return;
+      const act = btn.dataset.pageAct;
+
+      if (act === 'speak') {
+        const lang = await ctx.db.getSetting('voice_lang', 'en-IN');
+        toast('Reading page aloud...');
+        ctx.nativeBridge.speak(`${entry.title || ''}. ${entry.content || ''}`, lang);
+      } else if (act === 'edit') {
+        openDiaryModal(entry);
+      } else if (act === 'del') {
+        await ctx.db.remove(ctx.STORES.DIARY, entry.id);
+        toast('Diary page deleted');
         render();
-      }, 240);
+      }
+    });
+
+    // True 180-degree double-sided page turn over center spine
+    const flipSpread = (dir) => {
+      if (isFlipping) return;
+      const targetSpread = currentSpreadIdx + dir;
+      if (targetSpread < 0 || targetSpread >= totalSpreads) return;
+
+      isFlipping = true;
+      ctx.nativeBridge.haptic('LIGHT');
+
+      const nextLeftIdx = targetSpread * 2;
+      const nextRightIdx = nextLeftIdx + 1;
+      const nextLeftEntry = filtered[nextLeftIdx] || null;
+      const nextRightEntry = filtered[nextRightIdx] || null;
+
+      const leaf = document.createElement('div');
+
+      if (dir > 0) {
+        // Flip right page from 0deg -> -180deg onto the left side
+        leaf.className = 'book-leaf book-leaf--next';
+        leaf.innerHTML = `
+          <div class="leaf-face book-page book-page--right">
+            ${buildPageInnerHtml(rightEntry, rightEntry ? rightIdx + 1 : '', filtered.length, 'right')}
+          </div>
+          <div class="leaf-face leaf-face--back book-page book-page--left">
+            ${buildPageInnerHtml(nextLeftEntry, nextLeftIdx + 1, filtered.length, 'left')}
+          </div>
+        `;
+        // Reveal upcoming right page underneath while leaf turns
+        rightEl.innerHTML = buildPageInnerHtml(nextRightEntry, nextRightEntry ? nextRightIdx + 1 : '', filtered.length, 'right');
+      } else {
+        // Flip left page from 0deg -> +180deg onto the right side
+        leaf.className = 'book-leaf book-leaf--prev';
+        leaf.innerHTML = `
+          <div class="leaf-face book-page book-page--left">
+            ${buildPageInnerHtml(leftEntry, leftIdx + 1, filtered.length, 'left')}
+          </div>
+          <div class="leaf-face leaf-face--back book-page book-page--right">
+            ${buildPageInnerHtml(nextRightEntry, nextRightEntry ? nextRightIdx + 1 : '', filtered.length, 'right')}
+          </div>
+        `;
+        // Reveal previous left page underneath while leaf turns
+        leftEl.innerHTML = buildPageInnerHtml(nextLeftEntry, nextLeftIdx + 1, filtered.length, 'left');
+      }
+
+      bookEl.appendChild(leaf);
+      void leaf.offsetWidth; // force layout before triggering CSS transition
+      leaf.classList.add('is-turning');
+
+      setTimeout(() => {
+        currentSpreadIdx = targetSpread;
+        isFlipping = false;
+        render();
+      }, 700);
     };
 
-    view.querySelector('#btn-page-prev').addEventListener('click', () => flipPage(-1));
-    view.querySelector('#btn-page-next').addEventListener('click', () => flipPage(1));
+    view.querySelector('#btn-page-prev').addEventListener('click', () => flipSpread(-1));
+    view.querySelector('#btn-page-next').addEventListener('click', () => flipSpread(1));
 
-    // Touch swipe support for phone & tablet
+    // Horizontal swipe to turn pages
     let touchStartX = 0;
+    let touchStartY = 0;
     bookEl.addEventListener('touchstart', (e) => {
       touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
     }, { passive: true });
+
     bookEl.addEventListener('touchend', (e) => {
       const dx = e.changedTouches[0].screenX - touchStartX;
-      if (Math.abs(dx) > 55) {
-        flipPage(dx < 0 ? 1 : -1);
+      const dy = e.changedTouches[0].screenY - touchStartY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+        flipSpread(dx < 0 ? 1 : -1);
       }
     }, { passive: true });
-
-    view.querySelector('#btn-diary-speak').addEventListener('click', async () => {
-      const lang = await ctx.db.getSetting('voice_lang', 'en-IN');
-      toast('Reading diary page aloud...');
-      ctx.nativeBridge.speak(`${entry.title || ''}. ${entry.content || ''}`, lang);
-    });
-
-    view.querySelector('#btn-diary-edit').addEventListener('click', () => openDiaryModal(entry));
-
-    view.querySelector('#btn-diary-del').addEventListener('click', async () => {
-      await ctx.db.remove(ctx.STORES.DIARY, entry.id);
-      currentPageIdx = Math.max(0, currentPageIdx - 1);
-      toast('Diary page deleted');
-      render();
-    });
   }
 
   function openDiaryModal(existing = null) {
@@ -221,7 +309,7 @@ export async function mount(container, ctx) {
             title: sheet.querySelector('#df-title').value.trim(),
             content: sheet.querySelector('#df-content').value.trim()
           });
-          if (!existing) currentPageIdx = null; // jump to newly added page
+          if (!existing) currentSpreadIdx = null;
           close();
           toast('Diary page saved');
           render();
